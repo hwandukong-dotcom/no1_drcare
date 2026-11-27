@@ -7,95 +7,128 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>넘버원닥터 케어 · 접수 화면</h1>
+  <div class="announce">넘버원닥터 케어 · 탕전 단계 기록과 환자 알림을 한 곳에서</div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="logo">
+        <span class="logo-mark">NO.1</span>
+        <span class="logo-text">넘버원닥터 케어</span>
+        <span class="logo-sub">한약재 전문기업 · 접수 화면</span>
+      </div>
+      <nav class="tabs" aria-label="메뉴">
+        <button class="tab active" data-tab="list" type="button">작업목록</button>
+        <button class="tab" data-tab="new" type="button">처방 등록</button>
+      </nav>
+    </div>
   </header>
 
-  <nav class="tabs">
-    <button class="tab active" data-tab="list" type="button">작업목록</button>
-    <button class="tab" data-tab="new" type="button">처방 등록</button>
-  </nav>
+  <main class="container">
+    <!-- 작업목록 (조회) -->
+    <section id="tab-list" class="view">
+      <div class="page-title">
+        <h1>처방 작업목록</h1>
+        <p class="muted">처방을 누르면 단계 기록과 사진 등록 화면으로 이동합니다.</p>
+      </div>
+      <div class="card toolbar">
+        <div class="filters">
+          <input id="q" placeholder="처방 번호 또는 환자 이름 검색">
+          <button id="searchBtn" type="button">검색</button>
+        </div>
+        <div class="chips">
+          <button class="chip active" data-status="" type="button">전체</button>
+          <button class="chip" data-status="waiting" type="button">대기</button>
+          <button class="chip" data-status="in_progress" type="button">진행 중</button>
+          <button class="chip" data-status="done" type="button">포장·출고 완료</button>
+        </div>
+      </div>
+      <ul id="list" class="list"></ul>
+      <p id="listEmpty" class="muted hidden">표시할 처방이 없습니다.</p>
+    </section>
 
-  <!-- 작업목록 (조회) -->
-  <section id="tab-list" class="panel">
-    <div class="filters">
-      <input id="q" placeholder="처방 번호 또는 환자 이름 검색">
-      <button id="searchBtn" type="button">검색</button>
-    </div>
-    <div class="chips">
-      <button class="chip active" data-status="" type="button">전체</button>
-      <button class="chip" data-status="waiting" type="button">대기</button>
-      <button class="chip" data-status="in_progress" type="button">진행 중</button>
-      <button class="chip" data-status="done" type="button">포장·출고 완료</button>
-    </div>
-    <ul id="list" class="list"></ul>
-    <p id="listEmpty" class="muted hidden">표시할 처방이 없습니다.</p>
-  </section>
+    <!-- 처방 등록 -->
+    <section id="tab-new" class="view hidden">
+      <div class="narrow">
+        <div class="badge-soft">접수 데스크</div>
+        <form id="newForm" class="card form-card">
+          <h1>처방 등록</h1>
+          <p class="muted">처방 정보와 환자 휴대폰 번호를 입력하면 확인 링크가 만들어집니다.</p>
+          <label>처방 번호 <input name="code" required placeholder="예: RX-1001"></label>
+          <label>환자 이름 <input name="patientName" required></label>
+          <label>환자 휴대폰 <input name="patientPhone" required inputmode="numeric" placeholder="010-0000-0000"></label>
+          <button type="submit" class="btn-primary btn-block">등록하기</button>
+          <p id="newMsg" class="status"></p>
+        </form>
+      </div>
+    </section>
 
-  <!-- 처방 등록 -->
-  <section id="tab-new" class="panel hidden">
-    <form id="newForm" class="card">
-      <h2>처방 등록</h2>
-      <label>처방 번호 <input name="code" required placeholder="예: RX-1001"></label>
-      <label>환자 이름 <input name="patientName" required></label>
-      <label>환자 휴대폰 <input name="patientPhone" required inputmode="numeric" placeholder="010-0000-0000"></label>
-      <button type="submit">등록</button>
-      <p id="newMsg" class="status"></p>
-    </form>
-  </section>
-
-  <!-- 상세 (조회 → 상세조회, 단계 기록) -->
-  <section id="detail" class="panel hidden">
-    <div class="card">
-      <div class="row between">
-        <h2 id="dCode"></h2>
+    <!-- 상세 (조회 → 상세조회, 단계 기록) -->
+    <section id="detail" class="view hidden">
+      <div class="page-title row between">
+        <div>
+          <div class="badge-soft" id="dBadge"></div>
+          <h1 id="dCode"></h1>
+          <p id="dInfo" class="muted"></p>
+        </div>
         <button id="closeDetail" class="ghost" type="button">목록으로</button>
       </div>
-      <p id="dInfo" class="muted"></p>
-      <label>환자 확인 링크 (알림톡 등으로 전달)
-        <div class="row">
-          <input id="dTrack" readonly>
-          <button id="copyTrack" class="ghost" type="button">복사</button>
+
+      <div class="detail-grid">
+        <div class="stack">
+          <div class="card">
+            <h3>환자 확인 링크</h3>
+            <p class="muted">알림톡이나 문자로 환자에게 전달하는 주소입니다.</p>
+            <div class="row">
+              <input id="dTrack" readonly>
+              <button id="copyTrack" class="ghost" type="button">복사</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>단계 기록</h3>
+            <label>단계
+              <select id="stageSelect"></select>
+            </label>
+            <label>상세 내용 (메모)
+              <textarea id="memo" rows="3" maxlength="500" placeholder="예: 약재 확인 완료, 탕전 시작 14:20"></textarea>
+            </label>
+            <label class="check"><input id="notifyChk" type="checkbox" checked> 환자에게 알림톡 발송 (단계 변경 알림, 조회 링크 포함)</label>
+            <div class="row">
+              <button id="saveStage" class="btn-primary" type="button">단계 저장</button>
+              <span id="stageMsg" class="status"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>사진 등록</h3>
+            <label>연결할 단계
+              <select id="photoStage"></select>
+            </label>
+            <label class="check"><input id="photoPublic" type="checkbox"> 환자에게 공개 (체크한 사진만 환자 화면에 보입니다)</label>
+            <label>휴대폰 사진 선택
+              <input id="photoFile" type="file" accept="image/*">
+            </label>
+            <p id="photoMsg" class="status"></p>
+          </div>
         </div>
-      </label>
-    </div>
 
-    <div class="card">
-      <h3>단계 기록</h3>
-      <label>단계
-        <select id="stageSelect"></select>
-      </label>
-      <label>상세 내용 (메모)
-        <textarea id="memo" rows="3" maxlength="500" placeholder="예: 약재 확인 완료, 탕전 시작 14:20"></textarea>
-      </label>
-      <label class="check"><input id="notifyChk" type="checkbox" checked> 환자에게 알림톡 발송 (단계 변경 알림, 조회 링크 포함)</label>
-      <div class="row">
-        <button id="saveStage" type="button">단계 저장</button>
-        <span id="stageMsg" class="status"></span>
+        <div class="stack">
+          <div class="card">
+            <h3>처방 이력</h3>
+            <ul id="stageHistory" class="timeline"></ul>
+          </div>
+          <div class="card">
+            <h3>등록된 사진</h3>
+            <div id="gallery" class="gallery"></div>
+          </div>
+          <div class="card">
+            <h3>알림 발송 이력</h3>
+            <ul id="msgHistory" class="plain"></ul>
+          </div>
+        </div>
       </div>
-    </div>
-
-    <div class="card">
-      <h3>사진 등록</h3>
-      <label>연결할 단계
-        <select id="photoStage"></select>
-      </label>
-      <label class="check"><input id="photoPublic" type="checkbox"> 환자에게 공개 (체크한 사진만 환자 화면에 보입니다)</label>
-      <label>휴대폰 사진 선택
-        <input id="photoFile" type="file" accept="image/*">
-      </label>
-      <p id="photoMsg" class="status"></p>
-    </div>
-
-    <div class="card">
-      <h3>처방 이력</h3>
-      <ul id="stageHistory" class="timeline"></ul>
-      <h3>등록된 사진</h3>
-      <div id="gallery" class="gallery"></div>
-      <h3>알림 발송 이력</h3>
-      <ul id="msgHistory" class="plain"></ul>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <div id="toast" class="toast hidden"></div>
   <script src="/app.js"></script>

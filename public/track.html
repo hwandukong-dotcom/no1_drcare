@@ -7,29 +7,52 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="patient">
-  <main class="panel">
-    <h1>한약 진행 확인</h1>
-    <div id="auth" class="card">
-      <p>본인 확인을 위해 휴대폰 번호 뒤 4자리를 입력해 주세요.</p>
-      <div class="row">
-        <input id="last4" inputmode="numeric" maxlength="4" placeholder="뒤 4자리">
-        <button id="verify" type="button">확인</button>
+  <div class="announce">넘버원허브 · 한약 진행 상황 확인</div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="logo">
+        <span class="logo-mark">NO.1</span>
+        <span class="logo-text">넘버원닥터 케어</span>
+        <span class="logo-sub">한약재 전문기업</span>
       </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="panel-title">
+      <h1>한약 진행 확인</h1>
+      <p class="muted">앱 설치 없이 바로 확인할 수 있습니다.</p>
+    </div>
+
+    <!-- 1단계: 본인 확인 -->
+    <div id="auth" class="card form-card">
+      <span class="badge-soft">본인 확인</span>
+      <h2>휴대폰 번호 뒤 4자리를 입력해 주세요</h2>
+      <p class="muted">처방 시 등록한 휴대폰 번호와 일치하면 진행 상황을 볼 수 있습니다.</p>
+      <label>휴대폰 번호 뒤 4자리
+        <input id="last4" inputmode="numeric" maxlength="4" placeholder="예: 5678">
+      </label>
+      <button id="verify" class="btn-primary btn-block" type="button">확인하기</button>
       <p id="authMsg" class="status"></p>
     </div>
 
+    <!-- 2단계: 진행 상황 -->
     <div id="content" class="hidden">
       <div class="card">
+        <span class="badge-soft">처방 진행</span>
         <h2 id="pCode"></h2>
         <p id="pName" class="muted"></p>
         <p id="pCurrent" class="current"></p>
       </div>
+
       <div class="card">
-        <h3>진행 상황</h3>
+        <h3>단계별 진행 상황</h3>
         <ul id="pStages" class="timeline"></ul>
       </div>
+
       <div class="card">
-        <h3>사진</h3>
+        <h3>탕전 사진</h3>
         <div id="pGallery" class="gallery"></div>
       </div>
     </div>
@@ -76,13 +99,14 @@
 
       const gallery = document.getElementById('pGallery');
       gallery.replaceChildren();
-      if (!d.photos.length) gallery.appendChild(el('p', '등록된 사진이 없습니다.', 'muted'));
+      if (!d.photos.length) gallery.appendChild(el('p', '공개된 사진이 없습니다.', 'muted'));
       for (const p of d.photos) {
         const fig = document.createElement('figure');
         const img = document.createElement('img');
         img.src = p.url;
         img.alt = p.stageLabel;
         img.loading = 'lazy';
+        img.addEventListener('click', () => window.open(p.url, '_blank'));
         fig.appendChild(img);
         fig.appendChild(el('figcaption', `${p.stageLabel} · ${fmt(p.createdAt)}`));
         gallery.appendChild(fig);

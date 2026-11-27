@@ -127,7 +127,8 @@ async function openDetail(id) {
 
 function renderDetail(d) {
   $('#dCode').textContent = d.code;
-  $('#dInfo').textContent = `${d.patientName} · ${d.patientPhone} · ${STATUS_LABEL[d.status]}`;
+  $('#dInfo').textContent = `${d.patientName} · ${d.patientPhone}`;
+  $('#dBadge').textContent = STATUS_LABEL[d.status] || '';
   $('#dTrack').value = d.trackUrl;
 
   const stageSel = $('#stageSelect');
