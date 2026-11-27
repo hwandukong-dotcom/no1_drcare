@@ -222,6 +222,22 @@ button.ghost:hover { background: var(--brand-soft); }
 /* 환자 화면 (로그인 카드 스타일) */
 .patient .container { max-width: 520px; padding-top: 32px; }
 .patient .panel-title { text-align: center; margin-bottom: 18px; }
+/* 환자 화면: 단계마다 카드 하나 (단계 상태 + 메모 + 해당 단계 사진) */
+.stage-list { display: flex; flex-direction: column; gap: 4px; }
+.stage-card { margin-bottom: 12px; }
+.stage-card.todo { opacity: 0.6; }
+.stage-head { display: flex; align-items: center; gap: 10px; }
+.stage-dot {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #f3f4f6; color: var(--muted); font-weight: 800; font-size: 14px;
+}
+.stage-card.done .stage-dot { background: var(--brand); color: #fff; }
+.stage-name { font-size: 17px; font-weight: 800; }
+.stage-state { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--muted); }
+.stage-card.done .stage-state { color: var(--brand-dark); }
+.stage-memo { font-size: 14px; color: var(--muted); margin: 8px 0 0 36px; }
+.stage-card .gallery { margin-top: 12px; margin-left: 0; }
 .current {
   display: inline-block;
   font-size: 15px;

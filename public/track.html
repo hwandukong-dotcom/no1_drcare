@@ -35,7 +35,7 @@
       <p id="authMsg" class="status"></p>
     </div>
 
-    <!-- 2단계: 진행 상황 -->
+    <!-- 2단계: 단계별 진행 상황 (각 단계 안에 해당 단계의 탕전 사진) -->
     <div id="content" class="hidden">
       <div class="card">
         <span class="badge-soft">처방 진행</span>
@@ -44,15 +44,7 @@
         <p id="pCurrent" class="current"></p>
       </div>
 
-      <div class="card">
-        <h3>단계별 진행 상황</h3>
-        <ul id="pStages" class="timeline"></ul>
-      </div>
-
-      <div class="card">
-        <h3>탕전 사진</h3>
-        <div id="pGallery" class="gallery"></div>
-      </div>
+      <div id="pStages" class="stage-list"></div>
     </div>
   </main>
 
@@ -85,29 +77,45 @@
         ? `현재 단계: ${doneLabels[doneLabels.length - 1]}`
         : '아직 접수 전입니다.';
 
-      const list = document.getElementById('pStages');
-      list.replaceChildren();
-      for (const s of d.stages) {
-        const li = document.createElement('li');
-        li.className = s.done ? 'done' : 'todo';
-        li.appendChild(el('strong', (s.done ? '✓ ' : '○ ') + s.label));
-        for (const e of s.entries) li.appendChild(el('div', `${fmt(e.at)} · ${e.memo || ''}`, 'muted'));
-        list.appendChild(li);
-      }
+      // 사진을 단계 키로 묶어서 해당 단계 카드 안에 넣습니다.
+      const photosByStage = {};
+      for (const p of d.photos) (photosByStage[p.stage] ||= []).push(p);
 
-      const gallery = document.getElementById('pGallery');
-      gallery.replaceChildren();
-      if (!d.photos.length) gallery.appendChild(el('p', '공개된 사진이 없습니다.', 'muted'));
-      for (const p of d.photos) {
-        const fig = document.createElement('figure');
-        const img = document.createElement('img');
-        img.src = p.url;
-        img.alt = p.stageLabel;
-        img.loading = 'lazy';
-        img.addEventListener('click', () => window.open(p.url, '_blank'));
-        fig.appendChild(img);
-        fig.appendChild(el('figcaption', `${p.stageLabel} · ${fmt(p.createdAt)}`));
-        gallery.appendChild(fig);
+      const wrap = document.getElementById('pStages');
+      wrap.replaceChildren();
+      for (const s of d.stages) {
+        const card = document.createElement('div');
+        card.className = 'card stage-card ' + (s.done ? 'done' : 'todo');
+
+        const head = document.createElement('div');
+        head.className = 'stage-head';
+        head.appendChild(el('span', s.done ? '✓' : '○', 'stage-dot'));
+        head.appendChild(el('strong', s.label, 'stage-name'));
+        head.appendChild(el('span', s.done ? '완료' : '대기', 'stage-state'));
+        card.appendChild(head);
+
+        for (const e of s.entries) {
+          card.appendChild(el('div', `${fmt(e.at)}${e.memo ? ' · ' + e.memo : ''}`, 'stage-memo'));
+        }
+
+        const photos = photosByStage[s.key] || [];
+        if (photos.length) {
+          const gallery = document.createElement('div');
+          gallery.className = 'gallery';
+          for (const p of photos) {
+            const fig = document.createElement('figure');
+            const img = document.createElement('img');
+            img.src = p.url;
+            img.alt = `${s.label} 탕전 사진`;
+            img.loading = 'lazy';
+            img.addEventListener('click', () => window.open(p.url, '_blank'));
+            fig.appendChild(img);
+            fig.appendChild(el('figcaption', fmt(p.createdAt)));
+            gallery.appendChild(fig);
+          }
+          card.appendChild(gallery);
+        }
+        wrap.appendChild(card);
       }
     }
   </script>
