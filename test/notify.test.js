@@ -75,7 +75,8 @@ test('notify off: no message; missing template: reason is recorded', async (t) =
   assert.equal(noTpl.json.notification.sent, false);
   assert.match(noTpl.json.notification.reason, /템플릿/);
   const d = await env.call('GET', `/api/prescriptions/${rx.json.id}`);
-  assert.equal(d.json.messages.length, 1); // notify=true 시도만 기록
+  assert.equal(d.json.messages.length, 2); // 저장할 때마다 이력이 남습니다 (발송 안 함 포함)
+  assert.equal(d.json.messages[0].skipped, true);
 });
 
 test('every stage save is logged; resend sends again and logs a resend row', async (t) => {
