@@ -201,6 +201,9 @@ button.ghost:hover { background: var(--brand-soft); }
 
 .plain { list-style: none; padding: 0; margin: 0; font-size: 14px; }
 .plain li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.msg-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.msg-row > span { flex: 1; min-width: 0; }
+button.small { min-height: 32px; padding: 0 12px; font-size: 13px; flex-shrink: 0; }
 .plain li:last-child { border-bottom: 0; }
 
 .toast {

@@ -78,6 +78,27 @@ test('notify off: no message; missing template: reason is recorded', async (t) =
   assert.equal(d.json.messages.length, 1); // notify=true 시도만 기록
 });
 
+test('every stage save is logged; resend sends again and logs a resend row', async (t) => {
+  const notifier = new Notifier({ pfId: 'PF', templates: { prepared: 'T' }, demo: true, log: silent });
+  const env = await start(notifier);
+  t.after(() => env.close());
+  const rx = await env.call('POST', '/api/prescriptions', { code: 'R-1', patientName: '윤', patientPhone: '01077778888' });
+  const id = rx.json.id;
+  await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '', notify: false });
+  await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '', notify: true });
+  let d = await env.call('GET', `/api/prescriptions/${id}`);
+  assert.equal(d.json.messages.length, 2);
+  assert.equal(d.json.messages[0].skipped, true);
+  assert.equal(d.json.messages[1].sent, true);
+
+  const rs = await env.call('POST', `/api/prescriptions/${id}/messages/${d.json.messages[1].id}/resend`);
+  assert.equal(rs.status, 201);
+  d = await env.call('GET', `/api/prescriptions/${id}`);
+  assert.equal(d.json.messages.length, 3);
+  assert.equal(d.json.messages[2].resend, true);
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/messages/nope/resend`)).status, 404);
+});
+
 test('patients see only public photos; private ones need staff access', async (t) => {
   const env = await start(null);
   t.after(() => env.close());

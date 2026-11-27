@@ -165,7 +165,17 @@ export function createHandler({ store, photoDir, notifier = null }) {
       if (!rx) throw new HttpError(404, '처방을 찾을 수 없습니다.');
       const messages = store
         .filter('messages', (x) => x.prescriptionId === rx.id)
-        .map((x) => ({ stage: x.stage, stageLabel: LABEL[x.stage], sent: x.sent, dryRun: x.dryRun, reason: x.reason, at: x.at }));
+        .map((x) => ({
+          id: x.id,
+          stage: x.stage,
+          stageLabel: LABEL[x.stage],
+          sent: x.sent,
+          dryRun: x.dryRun,
+          skipped: Boolean(x.skipped),
+          resend: Boolean(x.resend),
+          reason: x.reason,
+          at: x.at,
+        }));
       return send(res, 200, {
         ...summarize(rx),
         patientPhone: rx.patientPhone,
@@ -213,18 +223,47 @@ export function createHandler({ store, photoDir, notifier = null }) {
       } else if (b.notify === true) {
         notification = { sent: false, reason: '알림 기능이 연결되지 않았습니다.' };
       }
-      // 알림 발송을 선택했을 때만 발송 이력을 남깁니다.
-      if (b.notify === true) {
-        store.insert('messages', {
-          id: Store.uid(),
-          prescriptionId: rx.id,
-          stage: b.stage,
-          sent: Boolean(notification.sent),
-          dryRun: Boolean(notification.dryRun),
-          reason: notification.reason || '',
-          at,
+      // 단계를 저장할 때마다 알림 이력을 남깁니다. 발송하지 않았으면 '발송 안 함'으로 표시합니다.
+      const skipped = b.notify !== true;
+      store.insert('messages', {
+        id: Store.uid(),
+        prescriptionId: rx.id,
+        stage: b.stage,
+        sent: skipped ? false : Boolean(notification.sent),
+        dryRun: skipped ? false : Boolean(notification.dryRun),
+        skipped,
+        reason: skipped ? '알림 발송 안 함 (단계만 저장)' : notification.reason || '',
+        at,
+      });
+      return send(res, 201, { ok: true, notification });
+    }
+
+    // 알림톡 재발송: 이력 한 줄의 단계에 대해 현재 조회 링크로 다시 보냅니다.
+    if (m === 'POST' && (match = p.match(/^\/api\/prescriptions\/([^/]+)\/messages\/([^/]+)\/resend$/))) {
+      const rx = store.find('prescriptions', (x) => x.id === match[1]);
+      const old = store.find('messages', (x) => x.id === match[2] && x.prescriptionId === match[1]);
+      if (!rx || !old) throw new HttpError(404, '알림 이력을 찾을 수 없습니다.');
+      let notification = { sent: false, reason: '알림 기능이 연결되지 않았습니다.' };
+      if (notifier) {
+        notification = await notifier.sendStageNotice({
+          phone: rx.patientPhone,
+          patientName: rx.patientName,
+          stageKey: old.stage,
+          stageLabel: LABEL[old.stage],
+          link: `${publicBase(req)}/track/${rx.token}`,
         });
       }
+      store.insert('messages', {
+        id: Store.uid(),
+        prescriptionId: rx.id,
+        stage: old.stage,
+        sent: Boolean(notification.sent),
+        dryRun: Boolean(notification.dryRun),
+        skipped: false,
+        resend: true,
+        reason: notification.reason || '',
+        at: new Date().toISOString(),
+      });
       return send(res, 201, { ok: true, notification });
     }
 

@@ -184,10 +184,35 @@ function renderDetail(d) {
   const msgs = $('#msgHistory');
   msgs.replaceChildren();
   for (const m of d.messages || []) {
-    const state2 = m.sent ? (m.dryRun ? '테스트 발송' : '발송 성공') : `미발송 (${m.reason || '사유 없음'})`;
-    msgs.appendChild(el('li', `${fmt(m.at)} · ${m.stageLabel} · ${state2}`));
+    let label;
+    if (m.skipped) label = '발송 안 함';
+    else if (m.sent) label = m.dryRun ? '테스트 발송' : '발송 성공';
+    else label = `미발송 (${m.reason || '사유 없음'})`;
+    if (m.resend) label += ' · 재발송';
+    const li = document.createElement('li');
+    li.className = 'msg-row';
+    li.appendChild(el('span', `${fmt(m.at)} · ${m.stageLabel} · ${label}`));
+    const btn = el('button', '재발송', 'ghost small');
+    btn.type = 'button';
+    btn.addEventListener('click', () => resendMessage(m.id, m.stageLabel));
+    li.appendChild(btn);
+    msgs.appendChild(li);
   }
   if (!(d.messages || []).length) msgs.appendChild(el('li', '알림 발송 이력이 없습니다.', 'muted'));
+}
+
+// 알림 이력의 재발송 버튼: 실제로 환자에게 다시 보내므로 한 번 확인합니다.
+async function resendMessage(id, stageLabel) {
+  if (!window.confirm(`"${stageLabel}" 단계 알림톡을 환자에게 다시 보낼까요?`)) return;
+  try {
+    const r = await api(`/api/prescriptions/${state.rxId}/messages/${id}/resend`, { method: 'POST' });
+    const n = r.notification || {};
+    const text = n.sent ? (n.dryRun ? '재발송 처리되었습니다. (테스트 모드)' : '알림톡을 다시 보냈습니다.') : `재발송 실패: ${n.reason || '알 수 없음'}`;
+    toast(text, !n.sent);
+    await openDetail(state.rxId);
+  } catch (err) {
+    toast(err.message, true);
+  }
 }
 
 $('#copyTrack').addEventListener('click', async () => {
