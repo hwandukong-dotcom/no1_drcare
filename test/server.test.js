@@ -110,6 +110,21 @@ test('patient: last-4 check gates the detail, photos need the token', async (t) 
   assert.match(page.text, /한약 진행 확인/);
 });
 
+test('stages can move forward but never backward', async (t) => {
+  const env = await start();
+  t.after(() => env.close());
+  const rx = await env.call('POST', '/api/prescriptions', { code: 'B-1', patientName: '유', patientPhone: '01055550000' });
+  const id = rx.json.id;
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '' })).status, 201);
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' })).status, 400);
+  // 같은 단계와 다음 단계는 가능
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '메모 추가' })).status, 201);
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocted', memo: '' })).status, 201);
+  const back = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocting', memo: '' });
+  assert.equal(back.status, 400);
+  assert.match(back.json.error, /되돌릴 수 없습니다/);
+});
+
 test('validation: phone format, duplicate code, bad stage, non-image upload', async (t) => {
   const env = await start();
   t.after(() => env.close());

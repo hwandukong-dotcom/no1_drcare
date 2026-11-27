@@ -182,6 +182,16 @@ export function createHandler({ store, photoDir, notifier = null }) {
       if (!rx) throw new HttpError(404, '처방을 찾을 수 없습니다.');
       const b = await readJson(req);
       assert(stageIndex(b.stage) >= 0, '단계 값이 올바르지 않습니다.');
+      // 이전 단계로는 되돌릴 수 없습니다. 같은 단계나 다음 단계만 기록할 수 있습니다.
+      const furthest = store
+        .filter('stages', (s) => s.prescriptionId === rx.id)
+        .reduce((max, s) => Math.max(max, stageIndex(s.stage)), -1);
+      if (furthest >= 0) {
+        assert(
+          stageIndex(b.stage) >= furthest,
+          `이전 단계(${LABEL[b.stage]})로는 되돌릴 수 없습니다. 현재 단계: ${LABEL[STAGES[furthest].key]}`,
+        );
+      }
       const memo = String(b.memo || '').trim();
       assert(memo.length <= 500, '메모는 500자 이하로 입력하세요.');
       const at = new Date().toISOString();

@@ -136,14 +136,18 @@ function renderDetail(d) {
   $('#photoMsg').textContent = '';
   $('#saveMsg').textContent = '';
 
+  // 이미 지나간 단계는 선택할 수 없게 막습니다 (되돌리기 금지).
   const stageSel = $('#stageSelect');
   stageSel.replaceChildren();
-  for (const s of STAGES) {
-    stageSel.appendChild(el('option', s.label)).value = s.key;
-  }
-  // 진행 중인 단계를 기본 선택: 아직 기록 안 된 첫 단계
-  const next = STAGES.find((s) => !d.stages.find((x) => x.key === s.key && x.done));
-  if (next) stageSel.value = next.key;
+  const latest = Math.max(-1, ...d.stages.map((s, i) => (s.done ? i : -1)));
+  STAGES.forEach((s, i) => {
+    const opt = el('option', (i < latest ? '(지난 단계) ' : '') + s.label);
+    opt.value = s.key;
+    opt.disabled = i < latest;
+    stageSel.appendChild(opt);
+  });
+  // 기본 선택: 현재 단계의 다음 단계 (아직 시작 전이면 접수)
+  stageSel.value = STAGES[Math.min(latest + 1, STAGES.length - 1)].key;
 
   const hist = $('#stageHistory');
   hist.replaceChildren();
