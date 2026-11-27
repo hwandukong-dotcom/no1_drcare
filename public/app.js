@@ -8,7 +8,8 @@ const STAGES = [
   { key: 'shipped', label: '포장·출고' },
 ];
 const STATUS_LABEL = { waiting: '대기', in_progress: '진행 중', done: '포장·출고 완료' };
-const state = { status: '', rxId: null };
+const state = { status: '', rxId: null, latest: -1 }; // latest: 지금까지 기록된 가장 뒤 단계 번호
+const BACK_MSG = '이전 단계로는 되돌릴 수 없습니다.\n현재 단계보다 앞의 단계는 선택할 수 없습니다.';
 let pendingFile = null; // 저장 전에 고른 사진
 
 async function api(path, options = {}) {
@@ -140,6 +141,7 @@ function renderDetail(d) {
   const stageSel = $('#stageSelect');
   stageSel.replaceChildren();
   const latest = Math.max(-1, ...d.stages.map((s, i) => (s.done ? i : -1)));
+  state.latest = latest;
   STAGES.forEach((s, i) => {
     const opt = el('option', (i < latest ? '(지난 단계) ' : '') + s.label);
     opt.value = s.key;
@@ -199,11 +201,24 @@ $('#photoFile').addEventListener('change', (e) => {
   $('#photoMsg').textContent = pendingFile ? `선택됨: ${pendingFile.name} (저장 버튼을 누르면 등록됩니다)` : '';
 });
 
+// 지난 단계를 고르면 알림창을 띄우고 현재 다음 단계로 되돌립니다.
+const stageIndexOf = (key) => STAGES.findIndex((s) => s.key === key);
+$('#stageSelect').addEventListener('change', (e) => {
+  if (stageIndexOf(e.target.value) < state.latest) {
+    window.alert(BACK_MSG);
+    e.target.value = STAGES[Math.min(state.latest + 1, STAGES.length - 1)].key;
+  }
+});
+
 // 하단 저장: 선택한 단계에 메모, 사진, 알림을 한 번에 등록 (사진은 같은 단계에 연결)
 $('#saveAll').addEventListener('click', async () => {
   const msg = $('#saveMsg');
   const memo = $('#memo').value.trim();
   if (!memo && !pendingFile) return toast('단계 메모를 입력하거나 사진을 선택하세요.', true);
+  if (stageIndexOf($('#stageSelect').value) < state.latest) {
+    window.alert(BACK_MSG);
+    return;
+  }
   msg.textContent = '저장 중...';
   try {
     const stage = $('#stageSelect').value;
@@ -237,7 +252,8 @@ $('#saveAll').addEventListener('click', async () => {
     await openDetail(state.rxId);
   } catch (err) {
     msg.textContent = '';
-    toast(err.message, true);
+    if (err.message.includes('되돌릴 수 없습니다')) window.alert(err.message);
+    else toast(err.message, true);
   }
 });
 
