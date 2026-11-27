@@ -68,6 +68,7 @@
       <label>상세 내용 (메모)
         <textarea id="memo" rows="3" maxlength="500" placeholder="예: 약재 확인 완료, 탕전 시작 14:20"></textarea>
       </label>
+      <label class="check"><input id="notifyChk" type="checkbox" checked> 환자에게 알림톡 발송 (단계 변경 알림, 조회 링크 포함)</label>
       <div class="row">
         <button id="saveStage" type="button">단계 저장</button>
         <span id="stageMsg" class="status"></span>
@@ -79,15 +80,20 @@
       <label>연결할 단계
         <select id="photoStage"></select>
       </label>
-      <input id="photoFile" type="file" accept="image/*" capture="environment">
+      <label class="check"><input id="photoPublic" type="checkbox"> 환자에게 공개 (체크한 사진만 환자 화면에 보입니다)</label>
+      <label>휴대폰 사진 선택
+        <input id="photoFile" type="file" accept="image/*">
+      </label>
       <p id="photoMsg" class="status"></p>
     </div>
 
     <div class="card">
-      <h3>진행 이력</h3>
+      <h3>처방 이력</h3>
       <ul id="stageHistory" class="timeline"></ul>
       <h3>등록된 사진</h3>
       <div id="gallery" class="gallery"></div>
+      <h3>알림 발송 이력</h3>
+      <ul id="msgHistory" class="plain"></ul>
     </div>
   </section>
 

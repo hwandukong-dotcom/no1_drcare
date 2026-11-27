@@ -86,9 +86,15 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 .gallery img { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
 .gallery figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
+label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 15px; }
+label.check input[type="checkbox"] { width: auto; margin: 0; }
+.plain { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.plain li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 90%; z-index: 10; }
 .toast.error { background: var(--warn); }
 
+.current { font-size: 18px; font-weight: 700; color: var(--accent); margin: 6px 0 0; }
 .patient .panel { padding: 16px; }
 .patient h1 { color: var(--ink); margin-bottom: 12px; }
 

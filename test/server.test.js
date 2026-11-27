@@ -86,7 +86,7 @@ test('patient: last-4 check gates the detail, photos need the token', async (t) 
   const rx = await env.call('POST', '/api/prescriptions', { code: 'RX-2', patientName: '김영희', patientPhone: '01098765432' });
   const token = rx.json.trackUrl.split('/track/')[1];
   await env.call('POST', `/api/prescriptions/${rx.json.id}/stages`, { stage: 'received', memo: '접수' });
-  const up = await fetch(`${env.base}/api/prescriptions/${rx.json.id}/photos?stage=received`, {
+  const up = await fetch(`${env.base}/api/prescriptions/${rx.json.id}/photos?stage=received&public=1`, {
     method: 'POST', body: Buffer.from('img'), headers: { 'Content-Type': 'image/jpeg' },
   });
   assert.equal(up.status, 201);

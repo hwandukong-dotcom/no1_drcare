@@ -163,9 +163,17 @@ function renderDetail(d) {
     img.loading = 'lazy';
     img.addEventListener('click', () => window.open(p.url, '_blank'));
     fig.appendChild(img);
-    fig.appendChild(el('figcaption', `${p.stageLabel} · ${fmt(p.createdAt)}`));
+    fig.appendChild(el('figcaption', `${p.stageLabel} · ${p.public ? '공개' : '비공개'} · ${fmt(p.createdAt)}`));
     gallery.appendChild(fig);
   }
+
+  const msgs = $('#msgHistory');
+  msgs.replaceChildren();
+  for (const m of d.messages || []) {
+    const state2 = m.sent ? (m.dryRun ? '테스트 발송' : '발송 성공') : `미발송 (${m.reason || '사유 없음'})`;
+    msgs.appendChild(el('li', `${fmt(m.at)} · ${m.stageLabel} · ${state2}`));
+  }
+  if (!(d.messages || []).length) msgs.appendChild(el('li', '알림 발송 이력이 없습니다.', 'muted'));
 }
 
 $('#copyTrack').addEventListener('click', async () => {
@@ -182,13 +190,18 @@ $('#saveStage').addEventListener('click', async () => {
   const msg = $('#stageMsg');
   msg.textContent = '저장 중...';
   try {
-    await api(`/api/prescriptions/${state.rxId}/stages`, {
+    const r = await api(`/api/prescriptions/${state.rxId}/stages`, {
       method: 'POST',
-      body: { stage: $('#stageSelect').value, memo: $('#memo').value },
+      body: { stage: $('#stageSelect').value, memo: $('#memo').value, notify: $('#notifyChk').checked },
     });
     $('#memo').value = '';
-    msg.textContent = '단계를 저장했습니다.';
-    toast('단계를 저장했습니다.');
+    const n = r.notification || {};
+    let text = '단계를 저장했습니다.';
+    if ($('#notifyChk').checked) {
+      text += n.sent ? (n.dryRun ? ' 알림톡은 테스트 모드로 처리되었습니다.' : ' 알림톡을 보냈습니다.') : ` 알림톡 미발송: ${n.reason || '알 수 없음'}`;
+    }
+    msg.textContent = text;
+    toast(text);
     await openDetail(state.rxId);
   } catch (err) {
     msg.textContent = '';
@@ -202,7 +215,8 @@ $('#photoFile').addEventListener('change', async (e) => {
   const msg = $('#photoMsg');
   msg.textContent = '업로드 중...';
   try {
-    const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent($('#photoStage').value)}`, {
+    const isPublic = $('#photoPublic').checked ? 1 : 0;
+    const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent($('#photoStage').value)}&public=${isPublic}`, {
       method: 'POST',
       body: file,
       headers: { 'Content-Type': file.type || 'image/jpeg' },

@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Store } from './store.js';
+import { Notifier } from './notify.js';
 
 // 단계는 접수 → 조제 준비 → 탕전 중 → 탕전 완료 → 포장·출고 순서입니다.
 export const STAGES = [
@@ -73,7 +74,7 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.end(payload);
 }
 
-export function createHandler({ store, photoDir }) {
+export function createHandler({ store, photoDir, notifier = null }) {
   // 처방 한 건의 목록/상세에 쓰는 요약 정보
   function summarize(rx) {
     const stages = store.filter('stages', (s) => s.prescriptionId === rx.id);
@@ -104,14 +105,18 @@ export function createHandler({ store, photoDir }) {
     }));
   }
 
-  function photoList(rx, withToken) {
-    return store.filter('photos', (p) => p.prescriptionId === rx.id).map((p) => ({
-      id: p.id,
-      stage: p.stage,
-      stageLabel: LABEL[p.stage],
-      createdAt: p.createdAt,
-      url: withToken ? `/api/photos/${p.id}?t=${encodeURIComponent(rx.token)}` : `/api/photos/${p.id}`,
-    }));
+  // 직원용(all): 모든 사진 / 환자용(patient): 공개 설정된 사진만
+  function photoList(rx, patient) {
+    return store
+      .filter('photos', (p) => p.prescriptionId === rx.id && (!patient || p.public))
+      .map((p) => ({
+        id: p.id,
+        stage: p.stage,
+        stageLabel: LABEL[p.stage],
+        public: p.public,
+        createdAt: p.createdAt,
+        url: patient ? `/api/photos/${p.id}?t=${encodeURIComponent(rx.token)}` : `/api/photos/${p.id}`,
+      }));
   }
 
   async function handle(req, res) {
@@ -158,16 +163,20 @@ export function createHandler({ store, photoDir }) {
     if (m === 'GET' && (match = p.match(/^\/api\/prescriptions\/([^/]+)$/))) {
       const rx = store.find('prescriptions', (x) => x.id === match[1]);
       if (!rx) throw new HttpError(404, '처방을 찾을 수 없습니다.');
+      const messages = store
+        .filter('messages', (x) => x.prescriptionId === rx.id)
+        .map((x) => ({ stage: x.stage, stageLabel: LABEL[x.stage], sent: x.sent, dryRun: x.dryRun, reason: x.reason, at: x.at }));
       return send(res, 200, {
         ...summarize(rx),
         patientPhone: rx.patientPhone,
         trackUrl: `${publicBase(req)}/track/${rx.token}`,
         stages: stageView(rx),
         photos: photoList(rx, false),
+        messages,
       });
     }
 
-    // 단계 기록 (메모 포함)
+    // 단계 기록 (메모 포함). notify가 true면 환자에게 알림톡 발송
     if (m === 'POST' && (match = p.match(/^\/api\/prescriptions\/([^/]+)\/stages$/))) {
       const rx = store.find('prescriptions', (x) => x.id === match[1]);
       if (!rx) throw new HttpError(404, '처방을 찾을 수 없습니다.');
@@ -175,14 +184,34 @@ export function createHandler({ store, photoDir }) {
       assert(stageIndex(b.stage) >= 0, '단계 값이 올바르지 않습니다.');
       const memo = String(b.memo || '').trim();
       assert(memo.length <= 500, '메모는 500자 이하로 입력하세요.');
-      store.insert('stages', {
-        id: Store.uid(),
-        prescriptionId: rx.id,
-        stage: b.stage,
-        memo,
-        at: new Date().toISOString(),
-      });
-      return send(res, 201, { ok: true });
+      const at = new Date().toISOString();
+      store.insert('stages', { id: Store.uid(), prescriptionId: rx.id, stage: b.stage, memo, at });
+
+      let notification = { sent: false, reason: '알림 발송을 선택하지 않았습니다.' };
+      if (b.notify === true && notifier) {
+        notification = await notifier.sendStageNotice({
+          phone: rx.patientPhone,
+          patientName: rx.patientName,
+          stageKey: b.stage,
+          stageLabel: LABEL[b.stage],
+          link: `${publicBase(req)}/track/${rx.token}`,
+        });
+      } else if (b.notify === true) {
+        notification = { sent: false, reason: '알림 기능이 연결되지 않았습니다.' };
+      }
+      // 알림 발송을 선택했을 때만 발송 이력을 남깁니다.
+      if (b.notify === true) {
+        store.insert('messages', {
+          id: Store.uid(),
+          prescriptionId: rx.id,
+          stage: b.stage,
+          sent: Boolean(notification.sent),
+          dryRun: Boolean(notification.dryRun),
+          reason: notification.reason || '',
+          at,
+        });
+      }
+      return send(res, 201, { ok: true, notification });
     }
 
     // 사진 업로드 (원본 파일 바이트를 본문으로 전송)
@@ -191,6 +220,7 @@ export function createHandler({ store, photoDir }) {
       if (!rx) throw new HttpError(404, '처방을 찾을 수 없습니다.');
       const stage = url.searchParams.get('stage') || '';
       assert(stageIndex(stage) >= 0, '사진을 연결할 단계를 선택하세요.');
+      const isPublic = url.searchParams.get('public') === '1';
       const type = String(req.headers['content-type'] || '').split(';')[0].trim();
       assert(IMAGE_EXT[type], '이미지 파일(JPG, PNG, GIF, WEBP)만 올릴 수 있습니다.');
       const buf = await readRaw(req, 8 * 1024 * 1024);
@@ -203,11 +233,12 @@ export function createHandler({ store, photoDir }) {
         id,
         prescriptionId: rx.id,
         stage,
+        public: isPublic,
         file,
         contentType: type,
         createdAt: new Date().toISOString(),
       });
-      return send(res, 201, { id });
+      return send(res, 201, { id, public: isPublic });
     }
 
     // 사진 보기: 직원은 바로, 환자는 조회 토큰(t)이 맞아야 함
@@ -216,7 +247,7 @@ export function createHandler({ store, photoDir }) {
       if (!photo || !fs.existsSync(photo.file)) throw new HttpError(404, '사진을 찾을 수 없습니다.');
       const rx = store.find('prescriptions', (x) => x.id === photo.prescriptionId);
       const t = url.searchParams.get('t');
-      if (t !== null && t !== rx.token) throw new HttpError(403, '접근 권한이 없습니다.');
+      if (t !== null && (t !== rx.token || !photo.public)) throw new HttpError(403, '접근 권한이 없습니다.');
       res.writeHead(200, { 'Content-Type': photo.contentType, 'Cache-Control': 'no-store' });
       fs.createReadStream(photo.file).pipe(res);
       return;
@@ -285,7 +316,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const dataDir = process.env.DATA_DIR || path.join(ROOT, 'data');
   const store = new Store(path.join(dataDir, 'db.json'));
   const photoDir = path.join(dataDir, 'photos');
-  http.createServer(createHandler({ store, photoDir })).listen(port, () => {
-    console.log(`no1_drcare listening on :${port} (data: ${dataDir})`);
+  const templates = {
+    received: process.env.TPL_RECEIVED || '',
+    prepared: process.env.TPL_PREPARED || '',
+    decocting: process.env.TPL_DECOCTING || '',
+    decocted: process.env.TPL_DECOCTED || '',
+    shipped: process.env.TPL_SHIPPED || '',
+  };
+  const notifier = new Notifier({
+    apiKey: process.env.SOLAPI_API_KEY || '',
+    apiSecret: process.env.SOLAPI_API_SECRET || '',
+    pfId: process.env.SOLAPI_PFID || '',
+    templates,
+  });
+  http.createServer(createHandler({ store, photoDir, notifier })).listen(port, () => {
+    console.log(`no1_drcare listening on :${port} (data: ${dataDir}, 알림톡 ${notifier.dryRun ? '테스트 모드' : '실제 발송'})`);
   });
 }

@@ -22,6 +22,7 @@
       <div class="card">
         <h2 id="pCode"></h2>
         <p id="pName" class="muted"></p>
+        <p id="pCurrent" class="current"></p>
       </div>
       <div class="card">
         <h3>진행 상황</h3>
@@ -58,6 +59,10 @@
       document.getElementById('content').classList.remove('hidden');
       document.getElementById('pCode').textContent = `처방 ${d.code}`;
       document.getElementById('pName').textContent = `${d.patientName} 님`;
+      const doneLabels = d.stages.filter((s) => s.done).map((s) => s.label);
+      document.getElementById('pCurrent').textContent = doneLabels.length
+        ? `현재 단계: ${doneLabels[doneLabels.length - 1]}`
+        : '아직 접수 전입니다.';
 
       const list = document.getElementById('pStages');
       list.replaceChildren();

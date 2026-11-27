@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 export class Store {
   constructor(dataFile = null) {
     this.file = dataFile;
-    this.data = { prescriptions: [], stages: [], photos: [] };
+    this.data = { prescriptions: [], stages: [], photos: [], messages: [] };
     if (dataFile && fs.existsSync(dataFile)) {
       this.data = { ...this.data, ...JSON.parse(fs.readFileSync(dataFile, 'utf8')) };
     }
