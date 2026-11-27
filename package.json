@@ -1,0 +1,14 @@
+{
+  "name": "no1_drcare",
+  "version": "0.1.0",
+  "description": "넘버원닥터 케어 간단 테스트: 처방 등록, 단계 기록(사진·메모), 조회, 환자 확인",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  }
+}

@@ -1,0 +1,224 @@
+// 접수 화면: 처방 등록, 작업목록 조회, 상세 조회, 단계(메모) 기록, 사진 등록
+const $ = (sel) => document.querySelector(sel);
+const STAGES = [
+  { key: 'received', label: '접수' },
+  { key: 'prepared', label: '조제 준비' },
+  { key: 'decocting', label: '탕전 중' },
+  { key: 'decocted', label: '탕전 완료' },
+  { key: 'shipped', label: '포장·출고' },
+];
+const STATUS_LABEL = { waiting: '대기', in_progress: '진행 중', done: '포장·출고 완료' };
+const state = { status: '', rxId: null };
+
+async function api(path, options = {}) {
+  const init = { method: options.method || 'GET', headers: {} };
+  if (options.body !== undefined) {
+    init.headers['Content-Type'] = 'application/json; charset=utf-8';
+    init.body = JSON.stringify(options.body);
+  }
+  const res = await fetch(path, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `요청 실패 (${res.status})`);
+  return data;
+}
+
+function toast(message, isError = false) {
+  const t = $('#toast');
+  t.textContent = message;
+  t.className = 'toast' + (isError ? ' error' : '');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.className = 'toast hidden'; }, 4000);
+}
+
+function el(tag, text = '', cls = '') {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+
+function fmt(iso) {
+  return iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  $('#tab-list').classList.toggle('hidden', name !== 'list');
+  $('#tab-new').classList.toggle('hidden', name !== 'new');
+  $('#detail').classList.add('hidden');
+  if (name === 'list') loadList();
+}
+
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+// ---------- 작업목록 (조회) ----------
+document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+  state.status = c.dataset.status;
+  document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === c));
+  loadList();
+}));
+$('#searchBtn').addEventListener('click', loadList);
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadList(); });
+
+async function loadList() {
+  const list = $('#list');
+  list.replaceChildren();
+  $('#listEmpty').classList.add('hidden');
+  try {
+    const params = new URLSearchParams();
+    if (state.status) params.set('status', state.status);
+    if ($('#q').value.trim()) params.set('q', $('#q').value.trim());
+    const rows = await api(`/api/prescriptions?${params}`);
+    if (!rows.length) $('#listEmpty').classList.remove('hidden');
+    for (const r of rows) {
+      const li = document.createElement('li');
+      const top = el('div', '', 'item-top');
+      top.appendChild(el('span', r.code, 'item-code'));
+      top.appendChild(el('span', STATUS_LABEL[r.status], `badge ${r.status}`));
+      li.appendChild(top);
+      li.appendChild(el('div', `${r.patientName} · ${r.patientPhone}`, 'muted'));
+      li.appendChild(el('div', `${r.currentStage} · ${fmt(r.updatedAt)} · 사진 ${r.photoCount}장`, 'muted'));
+      li.addEventListener('click', () => openDetail(r.id));
+      list.appendChild(li);
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+// ---------- 처방 등록 ----------
+$('#newForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const msg = $('#newMsg');
+  msg.textContent = '등록 중...';
+  try {
+    const r = await api('/api/prescriptions', {
+      method: 'POST',
+      body: { code: f.get('code'), patientName: f.get('patientName'), patientPhone: f.get('patientPhone') },
+    });
+    e.target.reset();
+    msg.textContent = '등록했습니다.';
+    toast('처방을 등록했습니다.');
+    await openDetail(r.id);
+  } catch (err) {
+    msg.textContent = '등록 실패: ' + err.message;
+    toast(err.message, true);
+  }
+});
+
+// ---------- 상세 ----------
+$('#closeDetail').addEventListener('click', () => showTab('list'));
+
+async function openDetail(id) {
+  try {
+    const d = await api(`/api/prescriptions/${encodeURIComponent(id)}`);
+    state.rxId = d.id;
+    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+    $('#tab-list').classList.add('hidden');
+    $('#tab-new').classList.add('hidden');
+    $('#detail').classList.remove('hidden');
+    renderDetail(d);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function renderDetail(d) {
+  $('#dCode').textContent = d.code;
+  $('#dInfo').textContent = `${d.patientName} · ${d.patientPhone} · ${STATUS_LABEL[d.status]}`;
+  $('#dTrack').value = d.trackUrl;
+
+  const stageSel = $('#stageSelect');
+  stageSel.replaceChildren();
+  const photoSel = $('#photoStage');
+  photoSel.replaceChildren();
+  for (const s of STAGES) {
+    stageSel.appendChild(el('option', s.label)).value = s.key;
+    photoSel.appendChild(el('option', s.label)).value = s.key;
+  }
+  // 진행 중인 단계를 기본 선택: 아직 기록 안 된 첫 단계
+  const next = STAGES.find((s) => !d.stages.find((x) => x.key === s.key && x.done));
+  if (next) stageSel.value = next.key;
+
+  const hist = $('#stageHistory');
+  hist.replaceChildren();
+  for (const s of d.stages) {
+    const li = document.createElement('li');
+    li.className = s.done ? 'done' : 'todo';
+    li.appendChild(el('strong', (s.done ? '✓ ' : '○ ') + s.label));
+    for (const e of s.entries) li.appendChild(el('div', `${fmt(e.at)} · ${e.memo || '(메모 없음)'}`, 'muted'));
+    hist.appendChild(li);
+  }
+
+  const gallery = $('#gallery');
+  gallery.replaceChildren();
+  if (!d.photos.length) gallery.appendChild(el('p', '등록된 사진이 없습니다.', 'muted'));
+  for (const p of d.photos) {
+    const fig = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = p.url;
+    img.alt = p.stageLabel;
+    img.loading = 'lazy';
+    img.addEventListener('click', () => window.open(p.url, '_blank'));
+    fig.appendChild(img);
+    fig.appendChild(el('figcaption', `${p.stageLabel} · ${fmt(p.createdAt)}`));
+    gallery.appendChild(fig);
+  }
+}
+
+$('#copyTrack').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('#dTrack').value);
+    toast('확인 링크를 복사했습니다.');
+  } catch {
+    $('#dTrack').select();
+    toast('링크를 직접 복사해 주세요.', true);
+  }
+});
+
+$('#saveStage').addEventListener('click', async () => {
+  const msg = $('#stageMsg');
+  msg.textContent = '저장 중...';
+  try {
+    await api(`/api/prescriptions/${state.rxId}/stages`, {
+      method: 'POST',
+      body: { stage: $('#stageSelect').value, memo: $('#memo').value },
+    });
+    $('#memo').value = '';
+    msg.textContent = '단계를 저장했습니다.';
+    toast('단계를 저장했습니다.');
+    await openDetail(state.rxId);
+  } catch (err) {
+    msg.textContent = '';
+    toast(err.message, true);
+  }
+});
+
+$('#photoFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file || !state.rxId) return;
+  const msg = $('#photoMsg');
+  msg.textContent = '업로드 중...';
+  try {
+    const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent($('#photoStage').value)}`, {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': file.type || 'image/jpeg' },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `업로드 실패 (${res.status})`);
+    msg.textContent = '사진을 등록했습니다.';
+    toast('사진을 등록했습니다.');
+    await openDetail(state.rxId);
+  } catch (err) {
+    msg.textContent = '';
+    toast(err.message, true);
+  } finally {
+    e.target.value = '';
+  }
+});
+
+// 처음 화면
+showTab('list');

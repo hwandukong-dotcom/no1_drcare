@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>넘버원닥터 케어 · 접수 화면</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>넘버원닥터 케어 · 접수 화면</h1>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="list" type="button">작업목록</button>
+    <button class="tab" data-tab="new" type="button">처방 등록</button>
+  </nav>
+
+  <!-- 작업목록 (조회) -->
+  <section id="tab-list" class="panel">
+    <div class="filters">
+      <input id="q" placeholder="처방 번호 또는 환자 이름 검색">
+      <button id="searchBtn" type="button">검색</button>
+    </div>
+    <div class="chips">
+      <button class="chip active" data-status="" type="button">전체</button>
+      <button class="chip" data-status="waiting" type="button">대기</button>
+      <button class="chip" data-status="in_progress" type="button">진행 중</button>
+      <button class="chip" data-status="done" type="button">포장·출고 완료</button>
+    </div>
+    <ul id="list" class="list"></ul>
+    <p id="listEmpty" class="muted hidden">표시할 처방이 없습니다.</p>
+  </section>
+
+  <!-- 처방 등록 -->
+  <section id="tab-new" class="panel hidden">
+    <form id="newForm" class="card">
+      <h2>처방 등록</h2>
+      <label>처방 번호 <input name="code" required placeholder="예: RX-1001"></label>
+      <label>환자 이름 <input name="patientName" required></label>
+      <label>환자 휴대폰 <input name="patientPhone" required inputmode="numeric" placeholder="010-0000-0000"></label>
+      <button type="submit">등록</button>
+      <p id="newMsg" class="status"></p>
+    </form>
+  </section>
+
+  <!-- 상세 (조회 → 상세조회, 단계 기록) -->
+  <section id="detail" class="panel hidden">
+    <div class="card">
+      <div class="row between">
+        <h2 id="dCode"></h2>
+        <button id="closeDetail" class="ghost" type="button">목록으로</button>
+      </div>
+      <p id="dInfo" class="muted"></p>
+      <label>환자 확인 링크 (알림톡 등으로 전달)
+        <div class="row">
+          <input id="dTrack" readonly>
+          <button id="copyTrack" class="ghost" type="button">복사</button>
+        </div>
+      </label>
+    </div>
+
+    <div class="card">
+      <h3>단계 기록</h3>
+      <label>단계
+        <select id="stageSelect"></select>
+      </label>
+      <label>상세 내용 (메모)
+        <textarea id="memo" rows="3" maxlength="500" placeholder="예: 약재 확인 완료, 탕전 시작 14:20"></textarea>
+      </label>
+      <div class="row">
+        <button id="saveStage" type="button">단계 저장</button>
+        <span id="stageMsg" class="status"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>사진 등록</h3>
+      <label>연결할 단계
+        <select id="photoStage"></select>
+      </label>
+      <input id="photoFile" type="file" accept="image/*" capture="environment">
+      <p id="photoMsg" class="status"></p>
+    </div>
+
+    <div class="card">
+      <h3>진행 이력</h3>
+      <ul id="stageHistory" class="timeline"></ul>
+      <h3>등록된 사진</h3>
+      <div id="gallery" class="gallery"></div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
