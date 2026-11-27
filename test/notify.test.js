@@ -52,6 +52,18 @@ test('stage change with notify sends an alimtalk in dry-run and logs it', async 
   assert.equal(d.json.messages[0].stageLabel, '탕전 중');
 });
 
+test('demo mode shows a sent alimtalk without calling the network', async () => {
+  const calls = [];
+  const notifier = new Notifier({
+    pfId: 'PF', templates: { received: 'T' }, demo: true, log: silent,
+    fetchImpl: async (...a) => { calls.push(a); return { ok: true, status: 200 }; },
+  });
+  const r = await notifier.sendStageNotice({ phone: '01012345678', patientName: '홍', stageKey: 'received', stageLabel: '접수', link: 'x' });
+  assert.equal(r.sent, true);
+  assert.equal(r.dryRun, false);
+  assert.equal(calls.length, 0);
+});
+
 test('notify off: no message; missing template: reason is recorded', async (t) => {
   const notifier = new Notifier({ pfId: 'PF', templates: {}, log: silent });
   const env = await start(notifier);

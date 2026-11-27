@@ -328,6 +328,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     apiSecret: process.env.SOLAPI_API_SECRET || '',
     pfId: process.env.SOLAPI_PFID || '',
     templates,
+    demo: process.env.NOTIFY_DEMO === '1',
   });
   http.createServer(createHandler({ store, photoDir, notifier })).listen(port, () => {
     console.log(`no1_drcare listening on :${port} (data: ${dataDir}, 알림톡 ${notifier.dryRun ? '테스트 모드' : '실제 발송'})`);

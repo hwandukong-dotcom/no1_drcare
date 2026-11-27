@@ -9,7 +9,8 @@ export function authHeader(apiKey, apiSecret, { date = new Date().toISOString(),
 }
 
 export class Notifier {
-  constructor({ apiKey = '', apiSecret = '', pfId = '', base = 'https://api.solapi.com', templates = {}, fetchImpl = globalThis.fetch, log = console } = {}) {
+  constructor({ apiKey = '', apiSecret = '', pfId = '', base = 'https://api.solapi.com', templates = {}, demo = false, fetchImpl = globalThis.fetch, log = console } = {}) {
+    this.demo = demo; // 사내 시연용: 키가 없어도 발송 성공으로 표시 (실제 발송은 하지 않음)
     this.apiKey = apiKey;
     this.apiSecret = apiSecret;
     this.pfId = pfId;
@@ -38,6 +39,10 @@ export class Notifier {
     };
     if (this.dryRun) {
       this.log.log('[dry-run] 알림톡 발송 생략:', JSON.stringify(message));
+      if (this.demo) {
+        // 시연 모드: 발송 성공처럼 표시하지만 실제로는 보내지 않습니다.
+        return { sent: true, dryRun: false, demo: true, reason: '' };
+      }
       return { sent: true, dryRun: true, reason: '' };
     }
     const res = await this.fetch(`${this.base}/messages/v4/send-many/detail`, {
