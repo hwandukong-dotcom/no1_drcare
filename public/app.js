@@ -138,11 +138,8 @@ function renderDetail(d) {
 
   const stageSel = $('#stageSelect');
   stageSel.replaceChildren();
-  const photoSel = $('#photoStage');
-  photoSel.replaceChildren();
   for (const s of STAGES) {
     stageSel.appendChild(el('option', s.label)).value = s.key;
-    photoSel.appendChild(el('option', s.label)).value = s.key;
   }
   // 진행 중인 단계를 기본 선택: 아직 기록 안 된 첫 단계
   const next = STAGES.find((s) => !d.stages.find((x) => x.key === s.key && x.done));
@@ -198,7 +195,7 @@ $('#photoFile').addEventListener('change', (e) => {
   $('#photoMsg').textContent = pendingFile ? `선택됨: ${pendingFile.name} (저장 버튼을 누르면 등록됩니다)` : '';
 });
 
-// 하단 저장: 단계 기록(메모, 알림) + 선택한 사진을 한 번에 저장
+// 하단 저장: 선택한 단계에 메모, 사진, 알림을 한 번에 등록 (사진은 같은 단계에 연결)
 $('#saveAll').addEventListener('click', async () => {
   const msg = $('#saveMsg');
   const memo = $('#memo').value.trim();

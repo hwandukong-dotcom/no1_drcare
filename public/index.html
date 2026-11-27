@@ -84,25 +84,19 @@
 
           <div class="card">
             <h3>단계 기록</h3>
+            <p class="muted">단계를 고르고 상세 내용과 사진을 입력한 뒤 아래 저장 버튼을 누르면, 선택한 단계에 모두 함께 등록됩니다.</p>
             <label>단계
               <select id="stageSelect"></select>
             </label>
             <label>상세 내용 (메모)
               <textarea id="memo" rows="3" maxlength="500" placeholder="예: 약재 확인 완료, 탕전 시작 14:20"></textarea>
             </label>
-            <label class="check"><input id="notifyChk" type="checkbox" checked> 환자에게 알림톡 발송 (단계 변경 알림, 조회 링크 포함)</label>
-          </div>
-
-          <div class="card">
-            <h3>사진 등록</h3>
-            <label>연결할 단계
-              <select id="photoStage"></select>
-            </label>
-            <label class="check"><input id="photoPublic" type="checkbox"> 환자에게 공개 (체크한 사진만 환자 화면에 보입니다)</label>
-            <label>휴대폰 사진 선택
+            <label>사진 (휴대폰 갤러리에서 선택)
               <input id="photoFile" type="file" accept="image/*">
             </label>
+            <label class="check"><input id="photoPublic" type="checkbox"> 이 사진을 환자에게 공개</label>
             <p id="photoMsg" class="status"></p>
+            <label class="check"><input id="notifyChk" type="checkbox" checked> 환자에게 알림톡 발송 (단계 변경 알림, 조회 링크 포함)</label>
           </div>
         </div>
 
