@@ -137,6 +137,20 @@ test('stages go one step at a time, start at 접수, and never repeat or go back
   assert.equal(back.status, 400);
 });
 
+test('a stage accepts at most 5 photos', async (t) => {
+  const env = await start();
+  t.after(() => env.close());
+  const rx = await env.call('POST', '/api/prescriptions', { code: 'PH-1', patientName: '사진', patientPhone: '01044445555' });
+  const id = rx.json.id;
+  const upload = () => fetch(`${env.base}/api/prescriptions/${id}/photos?stage=received`, {
+    method: 'POST', body: Buffer.from('p'), headers: { 'Content-Type': 'image/jpeg' },
+  });
+  for (let i = 0; i < 5; i++) assert.equal((await upload()).status, 201);
+  const sixth = await upload();
+  assert.equal(sixth.status, 400);
+  assert.match((await sixth.json()).error, /최대 5장/);
+});
+
 test('validation: phone format, duplicate code, bad stage, non-image upload', async (t) => {
   const env = await start();
   t.after(() => env.close());

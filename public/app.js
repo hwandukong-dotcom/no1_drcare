@@ -16,7 +16,8 @@ const blockMsgFor = (idx) => {
   if (idx <= state.latest) return idx === state.latest ? DUP_MSG : BACK_MSG;
   return ORDER_MSG;
 };
-let pendingFile = null; // 저장 전에 고른 사진
+let pendingFiles = []; // 저장 전에 고른 사진 (최대 5장)
+const MAX_PHOTOS = 5;
 
 async function api(path, options = {}) {
   const init = { method: options.method || 'GET', headers: {} };
@@ -138,7 +139,7 @@ function renderDetail(d) {
   $('#dInfo').textContent = `${d.patientName} · ${d.patientPhone}`;
   $('#dBadge').textContent = STATUS_LABEL[d.status] || '';
   $('#dTrack').value = d.trackUrl;
-  pendingFile = null;
+  pendingFiles = [];
   $('#photoFile').value = '';
   $('#photoMsg').textContent = '';
   $('#saveMsg').textContent = '';
@@ -233,8 +234,18 @@ $('#copyTrack').addEventListener('click', async () => {
 
 // 사진은 고르기만 하고, 페이지 하단 "저장" 버튼을 누를 때 단계 기록과 함께 등록합니다.
 $('#photoFile').addEventListener('change', (e) => {
-  pendingFile = e.target.files[0] || null;
-  $('#photoMsg').textContent = pendingFile ? `선택됨: ${pendingFile.name} (저장 버튼을 누르면 등록됩니다)` : '';
+  const files = Array.from(e.target.files || []);
+  if (files.length > MAX_PHOTOS) {
+    window.alert(`사진은 한 번에 최대 ${MAX_PHOTOS}장까지 선택할 수 있습니다.`);
+    e.target.value = '';
+    pendingFiles = [];
+    $('#photoMsg').textContent = '';
+    return;
+  }
+  pendingFiles = files;
+  $('#photoMsg').textContent = files.length
+    ? `${files.length}장 선택됨 (저장 버튼을 누르면 등록됩니다)`
+    : '';
 });
 
 // 지난 단계를 고르면 알림창을 띄우고 현재 다음 단계로 되돌립니다.
@@ -251,7 +262,7 @@ $('#stageSelect').addEventListener('change', (e) => {
 $('#saveAll').addEventListener('click', async () => {
   const msg = $('#saveMsg');
   const memo = $('#memo').value.trim();
-  if (!memo && !pendingFile) return toast('단계 메모를 입력하거나 사진을 선택하세요.', true);
+  if (!memo && !pendingFiles.length) return toast('단계 메모를 입력하거나 사진을 선택하세요.', true);
   const chosenIdx = stageIndexOf($('#stageSelect').value);
   if (chosenIdx !== state.latest + 1) {
     window.alert(blockMsgFor(chosenIdx));
@@ -266,16 +277,18 @@ $('#saveAll').addEventListener('click', async () => {
       body: { stage, memo: $('#memo').value, notify },
     });
     const parts = ['단계를 저장했습니다.'];
-    if (pendingFile) {
+    if (pendingFiles.length) {
       const isPublic = $('#photoPublic').checked ? 1 : 0;
-      const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent(stage)}&public=${isPublic}`, {
-        method: 'POST',
-        body: pendingFile,
-        headers: { 'Content-Type': pendingFile.type || 'image/jpeg' },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`단계는 저장했지만 사진 등록에 실패했습니다: ${data.error || res.status}`);
-      parts.push('사진을 등록했습니다.');
+      for (const file of pendingFiles) {
+        const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent(stage)}&public=${isPublic}`, {
+          method: 'POST',
+          body: file,
+          headers: { 'Content-Type': file.type || 'image/jpeg' },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`단계는 저장했지만 사진 등록에 실패했습니다: ${data.error || res.status}`);
+      }
+      parts.push(`사진 ${pendingFiles.length}장을 등록했습니다.`);
     }
     if (notify) {
       const n = r.notification || {};
@@ -285,7 +298,7 @@ $('#saveAll').addEventListener('click', async () => {
     msg.textContent = text;
     toast(text);
     $('#memo').value = '';
-    pendingFile = null;
+    pendingFiles = [];
     $('#photoFile').value = '';
     await openDetail(state.rxId);
   } catch (err) {

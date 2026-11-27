@@ -26,6 +26,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
 };
+const MAX_PHOTOS_PER_STAGE = 5;
 const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' };
 
 export class HttpError extends Error {
@@ -275,6 +276,8 @@ export function createHandler({ store, photoDir, notifier = null }) {
       const isPublic = url.searchParams.get('public') === '1';
       const type = String(req.headers['content-type'] || '').split(';')[0].trim();
       assert(IMAGE_EXT[type], '이미지 파일(JPG, PNG, GIF, WEBP)만 올릴 수 있습니다.');
+      const countInStage = store.filter('photos', (x) => x.prescriptionId === rx.id && x.stage === stage).length;
+      assert(countInStage < MAX_PHOTOS_PER_STAGE, `한 단계에는 사진을 최대 ${MAX_PHOTOS_PER_STAGE}장까지 등록할 수 있습니다.`);
       const buf = await readRaw(req, 8 * 1024 * 1024);
       assert(buf.length > 0, '빈 파일입니다.');
       fs.mkdirSync(photoDir, { recursive: true });
