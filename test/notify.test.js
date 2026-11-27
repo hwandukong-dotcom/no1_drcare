@@ -71,7 +71,7 @@ test('notify off: no message; missing template: reason is recorded', async (t) =
   const rx = await env.call('POST', '/api/prescriptions', { code: 'N-2', patientName: '김', patientPhone: '01011112222' });
   const off = await env.call('POST', `/api/prescriptions/${rx.json.id}/stages`, { stage: 'received', memo: '', notify: false });
   assert.equal(off.json.notification.sent, false);
-  const noTpl = await env.call('POST', `/api/prescriptions/${rx.json.id}/stages`, { stage: 'received', memo: '', notify: true });
+  const noTpl = await env.call('POST', `/api/prescriptions/${rx.json.id}/stages`, { stage: 'prepared', memo: '', notify: true });
   assert.equal(noTpl.json.notification.sent, false);
   assert.match(noTpl.json.notification.reason, /템플릿/);
   const d = await env.call('GET', `/api/prescriptions/${rx.json.id}`);
