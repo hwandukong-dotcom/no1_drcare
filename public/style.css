@@ -89,6 +89,8 @@ h3 { font-size: 16px; font-weight: 800; margin: 0 0 10px; }
   margin-bottom: 16px;
 }
 .form-card { padding: 30px; }
+.save-bar { margin-top: 8px; }
+.save-bar .muted { margin: 0 0 10px; }
 .toolbar { padding: 16px 18px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }

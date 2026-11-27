@@ -9,6 +9,7 @@ const STAGES = [
 ];
 const STATUS_LABEL = { waiting: '대기', in_progress: '진행 중', done: '포장·출고 완료' };
 const state = { status: '', rxId: null };
+let pendingFile = null; // 저장 전에 고른 사진
 
 async function api(path, options = {}) {
   const init = { method: options.method || 'GET', headers: {} };
@@ -130,6 +131,10 @@ function renderDetail(d) {
   $('#dInfo').textContent = `${d.patientName} · ${d.patientPhone}`;
   $('#dBadge').textContent = STATUS_LABEL[d.status] || '';
   $('#dTrack').value = d.trackUrl;
+  pendingFile = null;
+  $('#photoFile').value = '';
+  $('#photoMsg').textContent = '';
+  $('#saveMsg').textContent = '';
 
   const stageSel = $('#stageSelect');
   stageSel.replaceChildren();
@@ -187,51 +192,51 @@ $('#copyTrack').addEventListener('click', async () => {
   }
 });
 
-$('#saveStage').addEventListener('click', async () => {
-  const msg = $('#stageMsg');
-  msg.textContent = '저장 중...';
-  try {
-    const r = await api(`/api/prescriptions/${state.rxId}/stages`, {
-      method: 'POST',
-      body: { stage: $('#stageSelect').value, memo: $('#memo').value, notify: $('#notifyChk').checked },
-    });
-    $('#memo').value = '';
-    const n = r.notification || {};
-    let text = '단계를 저장했습니다.';
-    if ($('#notifyChk').checked) {
-      text += n.sent ? (n.dryRun ? ' 알림톡은 테스트 모드로 처리되었습니다.' : ' 알림톡을 보냈습니다.') : ` 알림톡 미발송: ${n.reason || '알 수 없음'}`;
-    }
-    msg.textContent = text;
-    toast(text);
-    await openDetail(state.rxId);
-  } catch (err) {
-    msg.textContent = '';
-    toast(err.message, true);
-  }
+// 사진은 고르기만 하고, 페이지 하단 "저장" 버튼을 누를 때 단계 기록과 함께 등록합니다.
+$('#photoFile').addEventListener('change', (e) => {
+  pendingFile = e.target.files[0] || null;
+  $('#photoMsg').textContent = pendingFile ? `선택됨: ${pendingFile.name} (저장 버튼을 누르면 등록됩니다)` : '';
 });
 
-$('#photoFile').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file || !state.rxId) return;
-  const msg = $('#photoMsg');
-  msg.textContent = '업로드 중...';
+// 하단 저장: 단계 기록(메모, 알림) + 선택한 사진을 한 번에 저장
+$('#saveAll').addEventListener('click', async () => {
+  const msg = $('#saveMsg');
+  const memo = $('#memo').value.trim();
+  if (!memo && !pendingFile) return toast('단계 메모를 입력하거나 사진을 선택하세요.', true);
+  msg.textContent = '저장 중...';
   try {
-    const isPublic = $('#photoPublic').checked ? 1 : 0;
-    const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent($('#photoStage').value)}&public=${isPublic}`, {
+    const stage = $('#stageSelect').value;
+    const notify = $('#notifyChk').checked;
+    const r = await api(`/api/prescriptions/${state.rxId}/stages`, {
       method: 'POST',
-      body: file,
-      headers: { 'Content-Type': file.type || 'image/jpeg' },
+      body: { stage, memo: $('#memo').value, notify },
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `업로드 실패 (${res.status})`);
-    msg.textContent = '사진을 등록했습니다.';
-    toast('사진을 등록했습니다.');
+    const parts = ['단계를 저장했습니다.'];
+    if (pendingFile) {
+      const isPublic = $('#photoPublic').checked ? 1 : 0;
+      const res = await fetch(`/api/prescriptions/${state.rxId}/photos?stage=${encodeURIComponent(stage)}&public=${isPublic}`, {
+        method: 'POST',
+        body: pendingFile,
+        headers: { 'Content-Type': pendingFile.type || 'image/jpeg' },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`단계는 저장했지만 사진 등록에 실패했습니다: ${data.error || res.status}`);
+      parts.push('사진을 등록했습니다.');
+    }
+    if (notify) {
+      const n = r.notification || {};
+      parts.push(n.sent ? (n.dryRun ? '알림톡은 테스트 모드로 처리되었습니다.' : '알림톡을 보냈습니다.') : `알림톡 미발송: ${n.reason || '알 수 없음'}`);
+    }
+    const text = parts.join(' ');
+    msg.textContent = text;
+    toast(text);
+    $('#memo').value = '';
+    pendingFile = null;
+    $('#photoFile').value = '';
     await openDetail(state.rxId);
   } catch (err) {
     msg.textContent = '';
     toast(err.message, true);
-  } finally {
-    e.target.value = '';
   }
 });
 
