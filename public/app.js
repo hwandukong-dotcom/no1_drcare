@@ -10,6 +10,8 @@ const STAGES = [
 const STATUS_LABEL = { waiting: '대기', in_progress: '진행 중', done: '포장·출고 완료' };
 const state = { status: '', rxId: null, latest: -1 }; // latest: 지금까지 기록된 가장 뒤 단계 번호
 const BACK_MSG = '이전 단계로는 되돌릴 수 없습니다.\n현재 단계보다 앞의 단계는 선택할 수 없습니다.';
+const DUP_MSG = '이미 저장된 단계입니다.\n단계는 처방당 한 번만 저장할 수 있습니다.';
+const blockMsgFor = (idx) => (idx === state.latest ? DUP_MSG : BACK_MSG);
 let pendingFile = null; // 저장 전에 고른 사진
 
 async function api(path, options = {}) {
@@ -140,16 +142,19 @@ function renderDetail(d) {
   // 이미 지나간 단계는 선택할 수 없게 막습니다 (되돌리기 금지).
   const stageSel = $('#stageSelect');
   stageSel.replaceChildren();
+  // 단계는 한 번만 저장되고, 저장된 단계와 그 앞 단계는 다시 고를 수 없습니다.
   const latest = Math.max(-1, ...d.stages.map((s, i) => (s.done ? i : -1)));
   state.latest = latest;
   STAGES.forEach((s, i) => {
-    const opt = el('option', (i < latest ? '(지난 단계) ' : '') + s.label);
+    const saved = d.stages[i].done;
+    const opt = el('option', (saved ? '(저장됨) ' : i < latest ? '(지난 단계) ' : '') + s.label);
     opt.value = s.key;
-    opt.disabled = i < latest;
+    opt.disabled = i <= latest;
     stageSel.appendChild(opt);
   });
-  // 기본 선택: 현재 단계의 다음 단계 (아직 시작 전이면 접수)
+  // 기본 선택: 저장된 가장 뒤 단계의 다음 단계 (모두 저장되면 저장 버튼 비활성화)
   stageSel.value = STAGES[Math.min(latest + 1, STAGES.length - 1)].key;
+  $('#saveAll').disabled = latest >= STAGES.length - 1;
 
   const hist = $('#stageHistory');
   hist.replaceChildren();
@@ -204,8 +209,9 @@ $('#photoFile').addEventListener('change', (e) => {
 // 지난 단계를 고르면 알림창을 띄우고 현재 다음 단계로 되돌립니다.
 const stageIndexOf = (key) => STAGES.findIndex((s) => s.key === key);
 $('#stageSelect').addEventListener('change', (e) => {
-  if (stageIndexOf(e.target.value) < state.latest) {
-    window.alert(BACK_MSG);
+  const idx = stageIndexOf(e.target.value);
+  if (idx <= state.latest) {
+    window.alert(blockMsgFor(idx));
     e.target.value = STAGES[Math.min(state.latest + 1, STAGES.length - 1)].key;
   }
 });
@@ -215,8 +221,9 @@ $('#saveAll').addEventListener('click', async () => {
   const msg = $('#saveMsg');
   const memo = $('#memo').value.trim();
   if (!memo && !pendingFile) return toast('단계 메모를 입력하거나 사진을 선택하세요.', true);
-  if (stageIndexOf($('#stageSelect').value) < state.latest) {
-    window.alert(BACK_MSG);
+  const chosenIdx = stageIndexOf($('#stageSelect').value);
+  if (chosenIdx <= state.latest) {
+    window.alert(blockMsgFor(chosenIdx));
     return;
   }
   msg.textContent = '저장 중...';
@@ -252,7 +259,7 @@ $('#saveAll').addEventListener('click', async () => {
     await openDetail(state.rxId);
   } catch (err) {
     msg.textContent = '';
-    if (err.message.includes('되돌릴 수 없습니다')) window.alert(err.message);
+    if (err.message.includes('되돌릴 수 없습니다') || err.message.includes('이미 저장')) window.alert(err.message);
     else toast(err.message, true);
   }
 });

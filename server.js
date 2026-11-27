@@ -182,10 +182,14 @@ export function createHandler({ store, photoDir, notifier = null }) {
       if (!rx) throw new HttpError(404, '처방을 찾을 수 없습니다.');
       const b = await readJson(req);
       assert(stageIndex(b.stage) >= 0, '단계 값이 올바르지 않습니다.');
-      // 이전 단계로는 되돌릴 수 없습니다. 같은 단계나 다음 단계만 기록할 수 있습니다.
-      const furthest = store
-        .filter('stages', (s) => s.prescriptionId === rx.id)
-        .reduce((max, s) => Math.max(max, stageIndex(s.stage)), -1);
+      // 각 단계는 처방당 한 번만 저장할 수 있습니다.
+      const savedStages = store.filter('stages', (s) => s.prescriptionId === rx.id);
+      assert(
+        !savedStages.some((s) => s.stage === b.stage),
+        `${LABEL[b.stage]} 단계는 이미 저장되었습니다. 단계는 한 번만 저장할 수 있습니다.`,
+      );
+      // 이전 단계로는 되돌릴 수 없습니다. 저장된 가장 뒤 단계보다 뒤의 단계만 기록할 수 있습니다.
+      const furthest = savedStages.reduce((max, s) => Math.max(max, stageIndex(s.stage)), -1);
       if (furthest >= 0) {
         assert(
           stageIndex(b.stage) >= furthest,

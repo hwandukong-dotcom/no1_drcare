@@ -110,19 +110,24 @@ test('patient: last-4 check gates the detail, photos need the token', async (t) 
   assert.match(page.text, /한약 진행 확인/);
 });
 
-test('stages can move forward but never backward', async (t) => {
+test('stages can move forward, never backward, and each stage only once', async (t) => {
   const env = await start();
   t.after(() => env.close());
   const rx = await env.call('POST', '/api/prescriptions', { code: 'B-1', patientName: '유', patientPhone: '01055550000' });
   const id = rx.json.id;
   assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '' })).status, 201);
-  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' })).status, 400);
-  // 같은 단계와 다음 단계는 가능
-  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '메모 추가' })).status, 201);
+  // 이전 단계는 불가
+  const back1 = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' });
+  assert.equal(back1.status, 400);
+  assert.match(back1.json.error, /되돌릴 수 없습니다/);
+  // 같은 단계를 다시 저장하는 것은 불가
+  const dup = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '메모 추가' });
+  assert.equal(dup.status, 400);
+  assert.match(dup.json.error, /이미 저장/);
+  // 다음 단계와 건너뛰기는 가능
   assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocted', memo: '' })).status, 201);
-  const back = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocting', memo: '' });
-  assert.equal(back.status, 400);
-  assert.match(back.json.error, /되돌릴 수 없습니다/);
+  const back2 = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocting', memo: '' });
+  assert.equal(back2.status, 400);
 });
 
 test('validation: phone format, duplicate code, bad stage, non-image upload', async (t) => {
