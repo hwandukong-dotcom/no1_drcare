@@ -35,12 +35,12 @@ test('authHeader signs date and salt', () => {
 test('stage change with notify sends an alimtalk in dry-run and logs it', async (t) => {
   const sent = [];
   const notifier = new Notifier({
-    pfId: 'PF', templates: { decocting: 'TPL_DECOCT' }, log: { log: (...a) => sent.push(a.join(' ')) },
+    pfId: 'PF', templates: { received: 'TPL_DECOCT' }, log: { log: (...a) => sent.push(a.join(' ')) },
   });
   const env = await start(notifier);
   t.after(() => env.close());
   const rx = await env.call('POST', '/api/prescriptions', { code: 'N-1', patientName: '홍', patientPhone: '01012345678' });
-  const r = await env.call('POST', `/api/prescriptions/${rx.json.id}/stages`, { stage: 'decocting', memo: '시작', notify: true });
+  const r = await env.call('POST', `/api/prescriptions/${rx.json.id}/stages`, { stage: 'received', memo: '시작', notify: true });
   assert.equal(r.json.notification.sent, true);
   assert.equal(r.json.notification.dryRun, true);
   assert.equal(sent.length, 1);
@@ -49,7 +49,7 @@ test('stage change with notify sends an alimtalk in dry-run and logs it', async 
 
   const d = await env.call('GET', `/api/prescriptions/${rx.json.id}`);
   assert.equal(d.json.messages.length, 1);
-  assert.equal(d.json.messages[0].stageLabel, '탕전 중');
+  assert.equal(d.json.messages[0].stageLabel, '접수');
 });
 
 test('demo mode shows a sent alimtalk without calling the network', async () => {

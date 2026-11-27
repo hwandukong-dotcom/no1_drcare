@@ -44,9 +44,10 @@ test('full staff flow: register → record stages with memo → photo → list �
   const id = rx.json.id;
   assert.match(rx.json.trackUrl, /\/track\/.+/);
 
-  // 단계 기록 (메모)
+  // 단계 기록은 순서대로 (접수 → 조제 준비 → 탕전 중)
   const s1 = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '접수 완료' });
   assert.equal(s1.status, 201);
+  await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '' });
   await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocting', memo: '탕전 시작 14:20' });
 
   // 사진 업로드 (단계 연결)
@@ -67,14 +68,15 @@ test('full staff flow: register → record stages with memo → photo → list �
   const detail = await env.call('GET', `/api/prescriptions/${id}`);
   assert.equal(detail.status, 200);
   assert.equal(detail.json.stages.length, 5);
-  assert.deepEqual(detail.json.stages.map((s) => s.done), [true, false, true, false, false]);
+  assert.deepEqual(detail.json.stages.map((s) => s.done), [true, true, true, false, false]);
   assert.equal(detail.json.stages[2].entries[0].memo, '탕전 시작 14:20');
   assert.equal(detail.json.photos.length, 1);
   const img = await fetch(`${env.base}${detail.json.photos[0].url}`);
   assert.equal(img.status, 200);
   assert.equal(await img.text(), 'fakepng');
 
-  // 포장·출고까지 기록하면 완료 상태
+  // 나머지 단계를 순서대로 끝까지 기록하면 완료 상태
+  await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocted', memo: '' });
   await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'shipped', memo: '' });
   const done = await env.call('GET', '/api/prescriptions?status=done');
   assert.deepEqual(done.json.map((r) => r.code), ['RX-1']);
@@ -110,24 +112,29 @@ test('patient: last-4 check gates the detail, photos need the token', async (t) 
   assert.match(page.text, /한약 진행 확인/);
 });
 
-test('stages can move forward, never backward, and each stage only once', async (t) => {
+test('stages go one step at a time, start at 접수, and never repeat or go back', async (t) => {
   const env = await start();
   t.after(() => env.close());
   const rx = await env.call('POST', '/api/prescriptions', { code: 'B-1', patientName: '유', patientPhone: '01055550000' });
   const id = rx.json.id;
-  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '' })).status, 201);
-  // 이전 단계는 불가
-  const back1 = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' });
-  assert.equal(back1.status, 400);
-  assert.match(back1.json.error, /되돌릴 수 없습니다/);
-  // 같은 단계를 다시 저장하는 것은 불가
-  const dup = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '메모 추가' });
+  // 접수 전에는 다른 단계 불가
+  const early = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '' });
+  assert.equal(early.status, 400);
+  assert.match(early.json.error, /순서대로/);
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' })).status, 201);
+  // 건너뛰기 불가 (접수 → 탕전 중)
+  const skip = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocting', memo: '' });
+  assert.equal(skip.status, 400);
+  assert.match(skip.json.error, /다음 단계: 조제 준비/);
+  // 같은 단계 반복 불가
+  const dup = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' });
   assert.equal(dup.status, 400);
   assert.match(dup.json.error, /이미 저장/);
-  // 다음 단계와 건너뛰기는 가능
-  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocted', memo: '' })).status, 201);
-  const back2 = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'decocting', memo: '' });
-  assert.equal(back2.status, 400);
+  // 다음 단계는 가능
+  assert.equal((await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'prepared', memo: '' })).status, 201);
+  // 이전 단계로는 불가
+  const back = await env.call('POST', `/api/prescriptions/${id}/stages`, { stage: 'received', memo: '' });
+  assert.equal(back.status, 400);
 });
 
 test('validation: phone format, duplicate code, bad stage, non-image upload', async (t) => {

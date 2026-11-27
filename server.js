@@ -198,14 +198,13 @@ export function createHandler({ store, photoDir, notifier = null }) {
         !savedStages.some((s) => s.stage === b.stage),
         `${LABEL[b.stage]} 단계는 이미 저장되었습니다. 단계는 한 번만 저장할 수 있습니다.`,
       );
-      // 이전 단계로는 되돌릴 수 없습니다. 저장된 가장 뒤 단계보다 뒤의 단계만 기록할 수 있습니다.
+      // 단계는 순서대로 한 단계씩만 저장합니다 (접수 → 조제 준비 → 탕전 중 → 탕전 완료 → 포장·출고).
       const furthest = savedStages.reduce((max, s) => Math.max(max, stageIndex(s.stage)), -1);
-      if (furthest >= 0) {
-        assert(
-          stageIndex(b.stage) >= furthest,
-          `이전 단계(${LABEL[b.stage]})로는 되돌릴 수 없습니다. 현재 단계: ${LABEL[STAGES[furthest].key]}`,
-        );
-      }
+      const expected = furthest + 1;
+      assert(
+        stageIndex(b.stage) === expected,
+        `단계는 한 단계씩 순서대로만 저장할 수 있습니다. 다음 단계: ${LABEL[STAGES[expected].key]}`,
+      );
       const memo = String(b.memo || '').trim();
       assert(memo.length <= 500, '메모는 500자 이하로 입력하세요.');
       const at = new Date().toISOString();
